@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero-Loss E-Commerce Selling Price &amp; Margin Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-lg">₹</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold leading-tight">Zero-Loss Pricing &amp; Margin Calculator</h1>
+          <p class="text-xs text-slate-300">Amazon · Flipkart · Meesho — Exact Selling Price Finder (No Ghata)</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="presetSelect" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs sm:text-sm text-white">
+          <option value="cookware">Preset: Cookware (18% GST · Heavy)</option>
+          <option value="crayons">Preset: Stationery / Crayons (12% GST · Light)</option>
+          <option value="combo">Preset: Cookware Combo (18% GST · High Return)</option>
+        </select>
+        <button id="exportListBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition">
+          <i data-lucide="download" class="w-4 h-4"></i><span>Export Price Sheet</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-900 text-white px-4 py-3 shadow-lg border border-slate-700 text-sm"></div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Mode & Marketplace Selector -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold text-slate-500 uppercase mr-1">Marketplace:</span>
+        <button data-mp="amazon" type="button" class="mp-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950 transition">Amazon</button>
+        <button data-mp="flipkart" type="button" class="mp-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Flipkart</button>
+        <button data-mp="meesho" type="button" class="mp-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Meesho</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold text-slate-500 uppercase mr-1">Mode:</span>
+        <button data-mode="findPrice" type="button" class="mode-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 text-white transition">Sahi Price Nikalein</button>
+        <button data-mode="checkPrice" type="button" class="mode-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Apna Price Check Karein</button>
+      </div>
+    </section>
+
+    <!-- Main Calculator Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Left Inputs (5 cols) -->
+      <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h2 class="text-sm font-bold text-slate-800">1. Product &amp; Cost Details</h2>
+          <span id="mpTag" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-bold">Amazon India</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-700 mb-1">Product / SKU Name</label>
+            <input id="inpSku" type="text" value="Iron Tawa 28cm" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Product Cost / COGS (₹, Excl. GST)</label>
+            <input id="inpCogs" type="number" min="0" step="1" value="140" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Packaging Cost / Order (₹)</label>
+            <input id="inpPkg" type="number" min="0" step="1" value="18" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Product GST Slab (%)</label>
+            <select id="inpGst" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+              <option value="0">0% (Exempt)</option>
+              <option value="5">5% GST</option>
+              <option value="12">12% GST</option>
+              <option value="18" selected>18% GST</option>
+              <option value="28">28% GST</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Commission / Referral (%)</label>
+            <input id="inpComm" type="number" min="0" max="50" step="0.5" value="8" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Fixed / Closing Fee (₹)</label>
+            <input id="inpFixed" type="number" min="0" step="1" value="20" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Forward Shipping / Easy Ship (₹)</label>
+            <input id="inpFwdShip" type="number" min="0" step="1" value="75" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Expected Return / RTO (%)</label>
+            <input id="inpRetRate" type="number" min="0" max="80" step="1" value="20" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-rose-700" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Return / Reverse Ship Loss (₹/return)</label>
+            <input id="inpRevShip" type="number" min="0" step="1" value="85" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Damaged on Return (%)</label>
+            <input id="inpDmgRate" type="number" min="0" max="100" step="1" value="10" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Ads / TACOS (% of Price)</label>
+            <input id="inpAds" type="number" min="0" max="50" step="0.5" value="5" class="calc-inp w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+          </div>
+
+          <div id="targetProfitBox">
+            <label class="block font-semibold text-emerald-800 mb-1">Target Net Profit / Unit (₹)</label>
+            <input id="inpTargetProfit" type="number" min="0" step="5" value="50" class="calc-inp w-full px-3 py-2 rounded-lg border-2 border-emerald-400 bg-emerald-50 text-sm font-bold text-emerald-900" />
+          </div>
+
+          <div id="checkPriceBox" class="hidden">
+            <label class="block font-semibold text-blue-800 mb-1">Aapka Selling Price (₹)</label>
+            <input id="inpTestPrice" type="number" min="1" step="1" value="399" class="calc-inp w-full px-3 py-2 rounded-lg border-2 border-blue-400 bg-blue-50 text-sm font-bold text-blue-900" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-600 pt-1 cursor-pointer">
+          <input id="inpFeeGst" type="checkbox" checked class="calc-inp rounded border-slate-300 text-emerald-600" />
+          <span>Marketplace fees par <strong>18% GST</strong> jodein (Cash-flow safe mode)</span>
+        </label>
+
+        <button id="saveSkuBtn" type="button" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i><span>Save SKU to My Price List</span>
+        </button>
+      </section>
+
+      <!-- Right Results (7 cols) -->
+      <section class="lg:col-span-7 space-y-5">
+        <!-- Hero Price Recommendation Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-xl border-2 border-rose-200 p-4 shadow-sm">
+            <p class="text-[11px] font-bold text-rose-600 uppercase">Break-Even Price (Zero Loss)</p>
+            <p id="resBreakeven" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">₹0</p>
+            <p class="mt-1 text-xs text-slate-500">Isse niche becha toh pakka ghata!</p>
+          </div>
+
+          <div id="heroMainCard" class="bg-emerald-900 text-white rounded-xl p-4 shadow-sm">
+            <p id="heroMainLabel" class="text-[11px] font-bold text-emerald-300 uppercase">Recommended Price</p>
+            <p id="resTargetPrice" class="mt-1.5 text-3xl font-bold tabular-nums">₹0</p>
+            <p id="resTargetSub" class="mt-1 text-xs text-emerald-200 tabular-nums">Net Profit: ₹0/unit</p>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-[11px] font-bold text-slate-500 uppercase">ROI on Product Cost</p>
+            <p id="resRoi" class="mt-1.5 text-2xl font-bold text-indigo-700 tabular-nums">0%</p>
+            <p id="resMarginPct" class="mt-1 text-xs text-slate-500 tabular-nums">Net Margin: 0%</p>
+          </div>
+        </div>
+
+        <!-- Exact Per-Unit P&L Breakdown + Chart -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-800 mb-3">Har ₹100 / Per-Unit P&amp;L Breakdown</h3>
+            <div id="unitBreakdown" class="space-y-2 text-xs tabular-nums"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-800 mb-2">Price Allocation Chart</h3>
+            <div class="relative h-64"><canvas id="priceChart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Side-by-Side 3-Marketplace Comparison -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-slate-800">Amazon vs Flipkart vs Meesho — Sahi Price Comparison</h3>
+            <span class="text-xs text-slate-500">Same COGS &amp; Target Profit par</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-slate-700 font-semibold">
+                <tr>
+                  <th class="px-3 py-2">Marketplace</th>
+                  <th class="px-3 py-2 text-right">Typical Comm + Fee</th>
+                  <th class="px-3 py-2 text-right">Break-Even Price</th>
+                  <th class="px-3 py-2 text-right">Recommended Price</th>
+                  <th class="px-3 py-2 text-right">Net Margin %</th>
+                </tr>
+              </thead>
+              <tbody id="compareBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Saved SKU Price List -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-800">Saved SKU Price Master Sheet</h2>
+          <p class="text-xs text-slate-500">Apne sabhi products ki sahi selling price save karke Excel mein export karein.</p>
+        </div>
+        <button id="clearListBtn" type="button" class="text-xs text-rose-600 hover:underline font-medium">Clear All</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-100 text-slate-700 font-semibold">
+            <tr>
+              <th class="px-3 py-2">Marketplace</th>
+              <th class="px-3 py-2">SKU / Product</th>
+              <th class="px-3 py-2 text-right">COGS</th>
+              <th class="px-3 py-2 text-right">Return %</th>
+              <th class="px-3 py-2 text-right">Break-Even</th>
+              <th class="px-3 py-2 text-right">Recommended Price</th>
+              <th class="px-3 py-2 text-right">Net Profit/Unit</th>
+              <th class="px-3 py-2 text-right">Remove</th>
+            </tr>
+          </thead>
+          <tbody id="savedBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MP_DEFAULTS = {
+      amazon: { label: 'Amazon India', comm: 8, fixed: 20, fwd: 75, rev: 85, ret: 20, cls: 'bg-amber-100 text-amber-800' },
+      flipkart: { label: 'Flipkart', comm: 5, fixed: 22, fwd: 68, rev: 95, ret: 22, cls: 'bg-blue-100 text-blue-800' },
+      meesho: { label: 'Meesho', comm: 0, fixed: 0, fwd: 0, rev: 150, ret: 12, cls: 'bg-fuchsia-100 text-fuchsia-800' }
+    };
+
+    const PRESETS = {
+      cookware: { sku: 'Iron Tawa 28cm', cogs: 140, pkg: 18, gst: 18, comm: 8, fixed: 20, fwd: 75, rev: 85, ret: 20, dmg: 10, ads: 5, target: 50 },
+      crayons: { sku: 'Erasable Crayons 24 Shades', cogs: 65, pkg: 10, gst: 12, comm: 10, fixed: 15, fwd: 48, rev: 55, ret: 5, dmg: 5, ads: 6, target: 40 },
+      combo: { sku: '5-Piece Cookware Combo', cogs: 420, pkg: 35, gst: 18, comm: 9, fixed: 35, fwd: 115, rev: 130, ret: 30, dmg: 12, ads: 5, target: 100 }
+    };
+
+    let state = {
+      mp: 'amazon',
+      mode: 'findPrice',
+      savedSkus: []
+    };
+    let chartInst = null;
+
+    try {
+      const s = localStorage.getItem('zero_loss_price_list_v1');
+      if (s) state.savedSkus = JSON.parse(s);
+    } catch (e) {}
+
+    const fmtINR = (v, d = 0) => {
+      const n = Number(v) || 0;
+      return (n < 0 ? '-₹' : '₹') + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+    };
+    const showToast = msg => {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3200);
+    };
+
+    function getInputs() {
+      return {
+        sku: document.getElementById('inpSku').value.trim() || 'Untitled SKU',
+        cogs: parseFloat(document.getElementById('inpCogs').value) || 0,
+        pkg: parseFloat(document.getElementById('inpPkg').value) || 0,
+        gstRate: (parseFloat(document.getElementById('inpGst').value) || 0) / 100,
+        commRate: (parseFloat(document.getElementById('inpComm').value) || 0) / 100,
+        fixedFee: parseFloat(document.getElementById('inpFixed').value) || 0,
+        fwdShip: parseFloat(document.getElementById('inpFwdShip').value) || 0,
+        retRate: Math.min(0.85, Math.max(0, (parseFloat(document.getElementById('inpRetRate').value) || 0) / 100)),
+        revShip: parseFloat(document.getElementById('inpRevShip').value) || 0,
+        dmgRate: Math.min(1, Math.max(0, (parseFloat(document.getElementById('inpDmgRate').value) || 0) / 100)),
+        adsRate: (parseFloat(document.getElementById('inpAds').value) || 0) / 100,
+        targetProfit: parseFloat(document.getElementById('inpTargetProfit').value) || 0,
+        testPrice: parseFloat(document.getElementById('inpTestPrice').value) || 0,
+        feeGst: document.getElementById('inpFeeGst').checked ? 0.18 : 0
+      };
+    }
+
+    function solveEconomics(inp, overrideMp = null) {
+      let commRate = inp.commRate, fixedFee = inp.fixedFee, fwdShip = inp.fwdShip, revShip = inp.revShip, retRate = inp.retRate;
+      if (overrideMp) {
+        const d = MP_DEFAULTS[overrideMp];
+        commRate = d.comm / 100; fixedFee = d.fixed; fwdShip = d.fwd; revShip = d.rev; retRate = d.ret / 100;
+      }
+      const rFactor = retRate / Math.max(0.01, 1 - retRate);
+      const pkgPerDeliv = inp.pkg / Math.max(0.01, 1 - retRate);
+      const dmgCostPerDeliv = rFactor * inp.dmgRate * inp.cogs;
+      const shipFeesPerDeliv = (fixedFee + fwdShip + rFactor * revShip) * (1 + inp.feeGst);
+      const fixedCosts = inp.cogs + pkgPerDeliv + dmgCostPerDeliv + shipFeesPerDeliv;
+
+      const contribRatio = (1 / (1 + inp.gstRate)) - commRate * (1 + inp.feeGst) - inp.adsRate;
+      const safeContrib = Math.max(0.05, contribRatio);
+
+      const breakeven = fixedCosts / safeContrib;
+      const recPrice = (fixedCosts + inp.targetProfit) / safeContrib;
+      const activePrice = state.mode === 'findPrice' ? recPrice : inp.testPrice;
+
+      const prodGstAmt = activePrice - (activePrice / (1 + inp.gstRate));
+      const commAmt = activePrice * commRate * (1 + inp.feeGst);
+      const adsAmt = activePrice * inp.adsRate;
+      const netProfit = activePrice * contribRatio - fixedCosts;
+      const marginPct = activePrice > 0 ? (netProfit / activePrice) * 100 : 0;
+      const roiPct = inp.cogs > 0 ? (netProfit / inp.cogs) * 100 : 0;
+
+      return {
+        breakeven, recPrice, activePrice, prodGstAmt, commAmt, adsAmt,
+        cogs: inp.cogs, pkgPerDeliv, dmgCostPerDeliv, shipFeesPerDeliv,
+        netProfit, marginPct, roiPct, contribError: contribRatio <= 0.05
+      };
+    }
+
+    function calculateAndRender() {
+      const inp = getInputs();
+      const res = solveEconomics(inp);
+
+      document.getElementById('resBreakeven').textContent = fmtINR(Math.ceil(res.breakeven));
+      const heroCard = document.getElementById('heroMainCard');
+      if (state.mode === 'findPrice') {
+        document.getElementById('heroMainLabel').textContent = 'Recommended Selling Price';
+        document.getElementById('resTargetPrice').textContent = fmtINR(Math.ceil(res.recPrice));
+        document.getElementById('resTargetSub').textContent = `Guaranteed Net Profit: ${fmtINR(inp.targetProfit)}/unit`;
+        heroCard.className = 'bg-emerald-900 text-white rounded-xl p-4 shadow-sm';
+      } else {
+        const isProfit = res.netProfit >= 0;
+        document.getElementById('heroMainLabel').textContent = isProfit ? 'Is Price Par PROFIT Hai' : 'Is Price Par GHATA (LOSS) Hai';
+        document.getElementById('resTargetPrice').textContent = fmtINR(res.netProfit, 2);
+        document.getElementById('resTargetSub').textContent = `At Selling Price ${fmtINR(inp.testPrice)}`;
+        heroCard.className = (isProfit ? 'bg-emerald-900' : 'bg-rose-700') + ' text-white rounded-xl p-4 shadow-sm';
+      }
+
+      document.getElementById('resRoi').textContent = `${res.roiPct.toFixed(1)}%`;
+      document.getElementById('resMarginPct').textContent = `Net Margin: ${res.marginPct.toFixed(1)}%`;
+
+      const rows = [
+        { l: 'Selling Price (Customer Pays)', v: res.activePrice, cls: 'font-bold text-slate-900' },
+        { l: '(-) Product GST to Govt', v: -res.prodGstAmt, cls: 'text-slate-600' },
+        { l: '(-) Product Cost (COGS)', v: -res.cogs, cls: 'text-slate-700' },
+        { l: '(-) Packaging (incl. Return buffer)', v: -res.pkgPerDeliv, cls: 'text-slate-600' },
+        { l: '(-) Shipping + Fixed + Return Loss', v: -res.shipFeesPerDeliv, cls: 'text-amber-700' },
+        { l: '(-) Commission + Fee GST', v: -res.commAmt, cls: 'text-indigo-700' },
+        { l: '(-) Ad Spend (TACOS) + Return Damage', v: -(res.adsAmt + res.dmgCostPerDeliv), cls: 'text-rose-600' },
+        { l: '(=) Net Profit in Pocket / Unit', v: res.netProfit, cls: (res.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-600') + ' font-bold border-t border-slate-200 pt-2' }
+      ];
+      document.getElementById('unitBreakdown').innerHTML = rows.map(r => `<div class="flex justify-between ${r.cls}"><span>${r.l}</span><span>${fmtINR(r.v, 2)}</span></div>`).join('');
+
+      if (typeof Chart !== 'undefined') {
+        if (chartInst) chartInst.destroy();
+        chartInst = new Chart(document.getElementById('priceChart'), {
+          type: 'doughnut',
+          data: {
+            labels: ['COGS + Pkg + Dmg', 'Shipping & Returns', 'Comm + Ads', 'Product GST', 'Net Profit'],
+            datasets: [{
+              data: [
+                Math.max(0, Math.round(res.cogs + res.pkgPerDeliv + res.dmgCostPerDeliv)),
+                Math.max(0, Math.round(res.shipFeesPerDeliv)),
+                Math.max(0, Math.round(res.commAmt + res.adsAmt)),
+                Math.max(0, Math.round(res.prodGstAmt)),
+                Math.max(0, Math.round(res.netProfit))
+              ],
+              backgroundColor: ['#334155', '#f59e0b', '#6366f1', '#94a3b8', '#10b981'],
+              borderWidth: 0
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+
+      // 3-Marketplace comparison
+      document.getElementById('compareBody').innerHTML = ['amazon', 'flipkart', 'meesho'].map(k => {
+        const d = MP_DEFAULTS[k], r = solveEconomics(inp, k);
+        return `<tr class="${k === state.mp ? 'bg-amber-50/50 font-semibold' : 'hover:bg-slate-50'}">
+          <td class="px-3 py-2">${d.label}</td>
+          <td class="px-3 py-2 text-right text-slate-600">${d.comm}% + ₹${d.fixed}</td>
+          <td class="px-3 py-2 text-right text-rose-600">${fmtINR(Math.ceil(r.breakeven))}</td>
+          <td class="px-3 py-2 text-right font-bold text-emerald-700">${fmtINR(Math.ceil(r.recPrice))}</td>
+          <td class="px-3 py-2 text-right">${(r.recPrice > 0 ? inp.targetProfit / r.recPrice * 100 : 0).toFixed(1)}%</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderSavedList() {
+      const tbody = document.getElementById('savedBody');
+      if (!state.savedSkus.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Abhi koi SKU save nahi hai — upar "Save SKU to My Price List" click karein.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.savedSkus.map((s, idx) => `<tr class="hover:bg-slate-50">
+        <td class="px-3 py-2 font-semibold">${s.mp}</td>
+        <td class="px-3 py-2 font-medium text-slate-800">${s.sku}</td>
+        <td class="px-3 py-2 text-right">${fmtINR(s.cogs)}</td>
+        <td class="px-3 py-2 text-right">${s.retRate}%</td>
+        <td class="px-3 py-2 text-right text-rose-600">${fmtINR(s.breakeven)}</td>
+        <td class="px-3 py-2 text-right font-bold text-emerald-700">${fmtINR(s.recPrice)}</td>
+        <td class="px-3 py-2 text-right">${fmtINR(s.targetProfit)}</td>
+        <td class="px-3 py-2 text-right"><button data-del="${idx}" type="button" class="del-sku text-rose-600 hover:underline">Delete</button></td>
+      </tr>`).join('');
+    }
+
+    // Events
+    document.querySelectorAll('.calc-inp').forEach(el => el.addEventListener('input', calculateAndRender));
+    document.querySelectorAll('.calc-inp').forEach(el => el.addEventListener('change', calculateAndRender));
+
+    document.querySelectorAll('.mp-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mp = btn.getAttribute('data-mp');
+        const d = MP_DEFAULTS[state.mp];
+        document.querySelectorAll('.mp-btn').forEach(b => {
+          const act = b.getAttribute('data-mp') === state.mp;
+          b.className = act ? 'mp-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950 transition' : 'mp-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        });
+        document.getElementById('mpTag').textContent = d.label;
+        document.getElementById('mpTag').className = `px-2 py-0.5 rounded text-[11px] font-bold ${d.cls}`;
+        document.getElementById('inpComm').value = d.comm;
+        document.getElementById('inpFixed').value = d.fixed;
+        document.getElementById('inpFwdShip').value = d.fwd;
+        document.getElementById('inpRevShip').value = d.rev;
+        document.getElementById('inpRetRate').value = d.ret;
+        calculateAndRender();
+      });
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.getAttribute('data-mode');
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          const act = b.getAttribute('data-mode') === state.mode;
+          b.className = act ? 'mode-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 text-white transition' : 'mode-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        });
+        document.getElementById('targetProfitBox').classList.toggle('hidden', state.mode !== 'findPrice');
+        document.getElementById('checkPriceBox').classList.toggle('hidden', state.mode !== 'checkPrice');
+        calculateAndRender();
+      });
+    });
+
+    document.getElementById('presetSelect').addEventListener('change', e => {
+      const p = PRESETS[e.target.value]; if (!p) return;
+      document.getElementById('inpSku').value = p.sku;
+      document.getElementById('inpCogs').value = p.cogs;
+      document.getElementById('inpPkg').value = p.pkg;
+      document.getElementById('inpGst').value = p.gst;
+      document.getElementById('inpComm').value = p.comm;
+      document.getElementById('inpFixed').value = p.fixed;
+      document.getElementById('inpFwdShip').value = p.fwd;
+      document.getElementById('inpRevShip').value = p.rev;
+      document.getElementById('inpRetRate').value = p.ret;
+      document.getElementById('inpDmgRate').value = p.dmg;
+      document.getElementById('inpAds').value = p.ads;
+      document.getElementById('inpTargetProfit').value = p.target;
+      calculateAndRender();
+    });
+
+    document.getElementById('saveSkuBtn').addEventListener('click', () => {
+      const inp = getInputs(), res = solveEconomics(inp);
+      state.savedSkus.unshift({
+        mp: MP_DEFAULTS[state.mp].label, sku: inp.sku, cogs: inp.cogs,
+        retRate: Math.round(inp.retRate * 100), breakeven: Math.ceil(res.breakeven),
+        recPrice: Math.ceil(res.recPrice), targetProfit: inp.targetProfit
+      });
+      try { localStorage.setItem('zero_loss_price_list_v1', JSON.stringify(state.savedSkus)); } catch (e) {}
+      renderSavedList();
+      showToast(`${inp.sku} price sheet mein save ho gaya!`);
+    });
+
+    document.getElementById('savedBody').addEventListener('click', e => {
+      if (!e.target.classList.contains('del-sku')) return;
+      const idx = parseInt(e.target.getAttribute('data-del'), 10);
+      state.savedSkus.splice(idx, 1);
+      try { localStorage.setItem('zero_loss_price_list_v1', JSON.stringify(state.savedSkus)); } catch (err) {}
+      renderSavedList();
+    });
+
+    document.getElementById('clearListBtn').addEventListener('click', () => {
+      state.savedSkus = [];
+      try { localStorage.removeItem('zero_loss_price_list_v1'); } catch (e) {}
+      renderSavedList();
+    });
+
+    document.getElementById('exportListBtn').addEventListener('click', () => {
+      if (!state.savedSkus.length) {
+        const inp = getInputs(), res = solveEconomics(inp);
+        state.savedSkus.push({ mp: MP_DEFAULTS[state.mp].label, sku: inp.sku, cogs: inp.cogs, retRate: Math.round(inp.retRate * 100), breakeven: Math.ceil(res.breakeven), recPrice: Math.ceil(res.recPrice), targetProfit: inp.targetProfit });
+      }
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.savedSkus), 'Zero-Loss Price Sheet');
+      XLSX.writeFile(wb, 'Ecommerce_Zero_Loss_Price_Sheet.xlsx');
+      showToast('Price Sheet Excel download ho rahi hai!');
+    });
+
+    window.addEventListener('load', () => {
+      calculateAndRender();
+      renderSavedList();
+      if (window.lucide) window.lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
